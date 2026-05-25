@@ -1,6 +1,6 @@
 # OnedataRESTFSSpec
 
-OnedataRESTFSSpec is an fsspec filesystem implementation for Onedata, providing a unified interface for accessing Onedata spaces and files using the familiar fsspec API.
+OnedataRESTFSSpec is an fsspec filesystem implementation for [Onedata](https://onedata.org), providing a unified interface for accessing Onedata spaces using Python [fsspec API](https://filesystem-spec.readthedocs.io/en/latest/).
 
 ## Features
 
@@ -9,12 +9,17 @@ OnedataRESTFSSpec is an fsspec filesystem implementation for Onedata, providing 
 - Directory operations (list, create, remove)
 - File metadata access
 - Authentication via access tokens
-- Configurable provider preferences
 - Environment variable configuration
-- URL-based configuration
-- OpenTelemetry metrics export via OTLP
+- URI-based configuration
+- OpenTelemetry metrics export
 
 ## Installation
+
+Install from PyPi:
+
+```commandline
+pip install onedatarestfsspec
+```
 
 Install from the local directory:
 
@@ -145,7 +150,7 @@ collector (Prometheus, Grafana Tempo, Jaeger, etc.) using the OTLP protocol.
 
 ### Installation
 
-Metrics support is an optional extra.  Install the HTTP exporter (recommended)
+Metrics support is an optional feature.  Install the HTTP exporter (recommended)
 or the gRPC exporter, or both:
 
 ```bash
@@ -209,6 +214,7 @@ fs = fsspec.filesystem(
 
 **Example — pinning a session ID:**
 
+In order to make it easier to identify sets of metrics collected from a specific OnedataRESTFSSpec client, it's possible to add `otlp_session_id` parameter to the constructor with custom ID representing an OnedataRESTFSSpec session:
 ```python
 import fsspec
 
@@ -224,9 +230,8 @@ fs = fsspec.filesystem(
 print(fs.otlp_session_id)
 ```
 
+Alternatively the session id can be specified using an environment variable:
 ```bash
-# Or via environment variable — any filesystem instance that does not
-# receive an explicit otlp_session_id will pick this value up automatically.
 export ONEDATA_OTLP_SESSION_ID=my-experiment-run-1
 ```
 
@@ -294,6 +299,15 @@ Paths in OnedataRESTFSSpec follow the format: `/space-name/path/within/space`
 - Space path `/space-name` refers to the root of a specific space
 - File path `/space-name/dir/file.txt` refers to a file within a space
 
+`onedatarestfsspec` client also supports URI-based paths, i.e. specifying
+`onedata:///space-name/path/within/space` when opening a file or directory using generic fsspec calls such as:
+
+```python
+ f = fsspec.open('onedata:///MySpace/file.txt')
+```
+
+will automatically select `onedatarestfsspec` client to open the file via Onedata, provided that the necessary parameters are provided (see [here](https://filesystem-spec.readthedocs.io/en/latest/features.html#configuration)). 
+
 ## Configuration Priority
 
 Configuration is resolved in the following order (highest to lowest priority):
@@ -315,8 +329,6 @@ OnedataRESTFSSpec translates Onedata REST API errors to standard Python exceptio
 
 - Cross-space file operations are not supported
 - Symbolic links are treated as regular files
-- Some advanced file attributes may not be available
-- Concurrent writes to the same file are not supported
 
 ## Development
 

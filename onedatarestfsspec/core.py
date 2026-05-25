@@ -58,6 +58,9 @@ class OnedataFile(AbstractBufferedFile):  # type: ignore[misc]
 
     def _fetch_range(self, start: int, end: int) -> bytes:
         """Fetch a range of bytes from the file."""
+        if start >= end:
+            return b""
+
         if self.file_id is None:
             # pylint: disable=protected-access
             self.file_id = self.fs._get_file_id(self.space_name, self.file_path)
@@ -230,9 +233,6 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]  # pylint: di
             session_id=otlp_session_id,
         )
 
-        # Cache for space name → space ID (file ID of the space root directory)
-        self._space_id_cache: Dict[str, str] = {}
-
     @staticmethod
     def _resolve_connection_config(
         onezone_host: Optional[str],
@@ -280,12 +280,9 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]  # pylint: di
     def _get_space_id(self, space_name: str) -> str:
         """Return the Onedata space ID for *space_name*, resolving it on first use.
 
-        The space ID is the file ID of the space root directory.  Results are
-        cached per filesystem instance to avoid repeated round-trips.
+        The space ID is the file ID of the space root directory.
         """
-        if space_name not in self._space_id_cache:
-            self._space_id_cache[space_name] = self.client.get_space_id(space_name)
-        return self._space_id_cache[space_name]
+        return self.client.get_space_id(space_name)
 
     def _get_provider_id(self, space_name: str) -> str:
         """Return the id of the Oneprovider selected for *space_name*.

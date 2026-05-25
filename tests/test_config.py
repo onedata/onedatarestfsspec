@@ -8,70 +8,7 @@ import pytest
 from onedatarestfsspec.config import (
     get_onedata_config_from_env,
     merge_config,
-    parse_onedata_url,
 )
-
-
-class TestParseOnedataUrl:
-    """Test URL parsing functionality."""
-
-    def test_basic_url(self):
-        """Test parsing basic Onedata URL."""
-        url = "onedata://token123@onezone.example.com/space1/path/to/file"
-        config = parse_onedata_url(url)
-
-        assert config["onezone_host"] == "https://onezone.example.com"
-        assert config["token"] == "token123"
-        assert config["path"] == "/space1/path/to/file"
-        assert config["verify_ssl"] is True
-        assert config["timeout"] == 30.0
-
-    def test_url_with_query_params(self):
-        """Test parsing URL with query parameters."""
-        url = (
-            "onedata://token123@onezone.example.com/space1?"
-            "verify_ssl=false&timeout=60&providers=provider1,provider2"
-        )
-        config = parse_onedata_url(url)
-
-        assert config["onezone_host"] == "https://onezone.example.com"
-        assert config["token"] == "token123"
-        assert config["path"] == "/space1"
-        assert config["verify_ssl"] is False
-        assert config["timeout"] == 60.0
-        assert config["preferred_providers"] == ["provider1", "provider2"]
-
-    def test_url_without_path(self):
-        """Test parsing URL without path component."""
-        url = "onedata://token123@onezone.example.com"
-        config = parse_onedata_url(url)
-
-        assert config["onezone_host"] == "https://onezone.example.com"
-        assert config["token"] == "token123"
-        assert config["path"] == "/"
-
-    def test_invalid_protocol(self):
-        """Test parsing invalid protocol."""
-        url = "invalid://token123@onezone.example.com/space1"
-
-        with pytest.raises(ValueError, match="URL must start with 'onedata://'"):
-            parse_onedata_url(url)
-
-    def test_missing_token(self):
-        """Test parsing URL without token."""
-        url = "onedata://onezone.example.com/space1"
-
-        with pytest.raises(
-            ValueError, match="Token must be provided as username in URL"
-        ):
-            parse_onedata_url(url)
-
-    def test_missing_host(self):
-        """Test parsing URL without host."""
-        url = "onedata://token123@/space1"
-
-        with pytest.raises(ValueError, match="Onezone host must be provided in URL"):
-            parse_onedata_url(url)
 
 
 class TestGetOnedataConfigFromEnv:

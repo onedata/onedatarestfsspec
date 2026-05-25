@@ -2,54 +2,6 @@
 
 import os
 from typing import Any, Dict, List, Union
-from urllib.parse import parse_qs, urlparse
-
-
-def parse_onedata_url(url: str) -> Dict[str, Any]:
-    """Parse a Onedata URL and extract connection parameters.
-
-    Expected format: onedata://token@onezone.example.com/space/path
-
-    Parameters
-    ----------
-    url : str
-        Onedata URL
-
-    Returns
-    -------
-    dict
-        Parsed connection parameters
-    """
-    if not url.startswith("onedata://"):
-        raise ValueError("URL must start with 'onedata://'")
-
-    parsed = urlparse(url)
-
-    if not parsed.username:
-        raise ValueError("Token must be provided as username in URL")
-
-    if not parsed.hostname:
-        raise ValueError("Onezone host must be provided in URL")
-
-    # Extract path components
-    path_parts = parsed.path.strip("/").split("/") if parsed.path.strip("/") else []
-
-    # Parse query parameters
-    query_params = parse_qs(parsed.query)
-
-    config = {
-        "onezone_host": f"{parsed.scheme.replace('onedata', 'https')}://{parsed.hostname}",
-        "token": parsed.username,
-        "path": "/" + "/".join(path_parts) if path_parts else "/",
-        "verify_ssl": query_params.get("verify_ssl", ["true"])[0].lower() == "true",
-        "timeout": float(query_params.get("timeout", [30])[0]),
-    }
-
-    # Add preferred providers if specified
-    if "providers" in query_params:
-        config["preferred_providers"] = query_params["providers"][0].split(",")
-
-    return config
 
 
 def get_onedata_config_from_env() -> (
