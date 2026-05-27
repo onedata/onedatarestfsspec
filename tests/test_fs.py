@@ -456,6 +456,14 @@ class TestOnedataFSSpec:  # pylint: disable=too-many-public-methods
         data = self.fs.cat_file(file_in_dir)
         assert data == content
 
+        # rm_file should fail when target is a directory
+        with pytest.raises(IsADirectoryError):
+            self.fs.rm_file(test_dir)
+
+        # rmdir should fail when target is a file
+        with pytest.raises(NotADirectoryError):
+            self.fs.rmdir(file_in_dir)
+
     @pytest.mark.integration
     def test_put_file(self):
         """Test uploading a local file to Onedata using put_file."""

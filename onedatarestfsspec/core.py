@@ -541,6 +541,10 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]  # pylint: di
         if not space_name or not file_path:
             raise ValueError(f"Invalid path: {path}")
 
+        info = self.info(path)
+        if info["type"] == "directory":
+            raise IsADirectoryError(f"Is a directory: {path}")
+
         try:
             self.client.remove(space_name, file_path=file_path)
         except OnedataError as e:
@@ -580,7 +584,22 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]  # pylint: di
         path : str
             Directory path to remove
         """
-        self.rm_file(path)
+        path = self._strip_protocol(path)
+        space_name, file_path = self._split_onedata_path(path)
+
+        if not space_name or not file_path:
+            raise ValueError(f"Invalid path: {path}")
+
+        info = self.info(path)
+        if info["type"] != "directory":
+            raise NotADirectoryError(f"Not a directory: {path}")
+
+        try:
+            self.client.remove(space_name, file_path=file_path)
+        except OnedataError as e:
+            if "enoent" in str(e).lower():
+                raise FileNotFoundError(f"Directory not found: {path}") from e
+            raise
 
     def exists(self, path: str, **kwargs: Any) -> bool:
         """Check if a path exists.
