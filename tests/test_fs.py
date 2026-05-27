@@ -376,6 +376,13 @@ class TestOnedataFSSpec:  # pylint: disable=too-many-public-methods
         partial_data = self.fs.cat_file(test_path, start=7, end=20)
         assert partial_data == content[7:20]
 
+        # Empty range returns empty bytes
+        assert self.fs.cat_file(test_path, start=7, end=7) == b""
+
+        # Invalid range raises ValueError
+        with pytest.raises(ValueError):
+            self.fs.cat_file(test_path, start=20, end=7)
+
     @pytest.mark.integration
     def test_info(self):
         """Test file info retrieval."""

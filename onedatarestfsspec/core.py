@@ -487,6 +487,14 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]  # pylint: di
             else ("", "", "")
         )
 
+        if start is not None and end is not None and start > end:
+            raise ValueError(
+                f"Invalid byte range: start ({start}) must not be greater than end ({end})"
+            )
+
+        if start is not None and end is not None and start == end:
+            return b""
+
         try:
             t0 = time.monotonic()
             if start is not None or end is not None:
