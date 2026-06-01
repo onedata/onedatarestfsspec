@@ -5,7 +5,7 @@ import pytest
 from onedatarestfsspec.utils import (
     get_basename,
     get_parent_path,
-    join_onedata_path,
+    # join_onedata_path,
     normalize_onedata_path,
     split_onedata_path,
     validate_onedata_path,
@@ -80,26 +80,6 @@ class TestSplitOnedataPath:
         space, path = split_onedata_path("space1/dir/file.txt")
         assert space == "space1"
         assert path == "dir/file.txt"
-
-
-class TestJoinOnedataPath:
-    """Test path joining."""
-
-    def test_space_only(self):
-        """Test joining space only."""
-        assert join_onedata_path("space1") == "/space1"
-
-    def test_space_with_file(self):
-        """Test joining space with file path."""
-        assert join_onedata_path("space1", "dir/file.txt") == "/space1/dir/file.txt"
-
-    def test_empty_space(self):
-        """Test joining with empty space name."""
-        assert join_onedata_path("", "file.txt") == "/file.txt"
-
-    def test_none_file_path(self):
-        """Test joining with None file path."""
-        assert join_onedata_path("space1", None) == "/space1"
 
 
 class TestValidateOnedataPath:

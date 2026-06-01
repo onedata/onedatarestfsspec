@@ -41,15 +41,10 @@ class OnedataFile(AbstractBufferedFile):  # type: ignore[misc]
         self.file_id = None
 
         if self.mode == "rb":
-            try:
-                self.size = fs._get_file_size(self.space_name, self.file_path)
-                self.file_id = fs._get_file_id(  # pylint: disable=protected-access
-                    self.space_name, self.file_path
-                )
-            except OnedataError:
-                if "r" in self.mode:
-                    raise
-                self.size = 0
+            self.size = fs._get_file_size(self.space_name, self.file_path)
+            self.file_id = fs._get_file_id(  # pylint: disable=protected-access
+                self.space_name, self.file_path
+            )
 
     def _split_onedata_path(self, path: str) -> Tuple[str, str]:
         """Split Onedata path into space name and file path."""
@@ -174,12 +169,12 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]  # pylint: di
         auto_mkdir : bool, default True
             Whether to automatically create parent directories
         metrics_enabled : bool, default False
-            Enable OpenTelemetry metrics export.  Can also be activated by
+            Enable OpenTelemetry metrics export. Can also be activated by
             setting the ``ONEDATA_METRICS_ENABLED=true`` environment variable.
             Requires ``opentelemetry-sdk`` and an OTLP exporter to be installed
             (``pip install 'onedatarestfsspec[monitoring]'``).
         otlp_endpoint : str, optional
-            Override the OTLP collector endpoint.  When omitted the exporter
+            Override the OTLP collector endpoint. When omitted the exporter
             reads ``OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`` /
             ``OTEL_EXPORTER_OTLP_ENDPOINT`` from the environment.
         otlp_protocol : str, optional
@@ -191,7 +186,7 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]  # pylint: di
             (milliseconds).
         otlp_session_id : str, optional
             Session identifier attached to every metric as the ``session_id``
-            attribute.  When omitted the value is read from the
+            attribute. When omitted the value is read from the
             ``ONEDATA_OTLP_SESSION_ID`` environment variable; if that is also
             unset a random UUID is generated once and reused for the lifetime
             of this filesystem instance.
@@ -289,7 +284,7 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]  # pylint: di
 
         Delegates to the provider selector so that the result reflects the
         same priority ordering (preferred providers, version, graylisting)
-        used by the REST client when dispatching actual requests.  The
+        used by the REST client when dispatching actual requests. The
         underlying token-scope lookup is cached by the Onezone client for
         a short period, so repeated calls within that window are cheap.
         """

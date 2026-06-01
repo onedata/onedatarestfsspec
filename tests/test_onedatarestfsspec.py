@@ -1,13 +1,10 @@
 """Integration tests for OnedataRESTFSSpec using actual Onedata deployment."""
 
-import random
-import time
-
 import pytest
 
 from onedatarestfsspec.core import OnedataFileSystem
 
-from .conftest import _generate_test_file_info
+from .conftest import _generate_test_dir_info, _generate_test_file_info
 
 
 @pytest.mark.integration
@@ -100,10 +97,7 @@ def test_directory_operations_integration(onezone_ip, onezone_admin_token):
     )
 
     # Generate unique test directory name
-    timestamp = int(time.time())
-    random_id = random.randint(1000, 9999)
-    test_dirname = f"fsspec_test_dir_{timestamp}_{random_id}"
-    test_dir_path = f"/test_onedatarestfsspec/{test_dirname}"
+    _, test_dir_path = _generate_test_dir_info()
     test_file_in_dir = f"{test_dir_path}/nested_test_file.txt"
 
     test_content = b"Content in nested directory"
@@ -128,7 +122,7 @@ def test_directory_operations_integration(onezone_ip, onezone_admin_token):
 
         # List directory contents
         dir_contents = fs.ls(test_dir_path)
-        assert len(dir_contents) > 0, "Directory should contain files"
+        assert len(dir_contents) == 1, "Directory should contain files"
         assert any(
             "nested_test_file.txt" in f for f in dir_contents
         ), f"Directory should contain test file: {dir_contents}"

@@ -34,7 +34,7 @@ def _build_exporter(endpoint: Optional[str], protocol: str) -> Any:
     Parameters
     ----------
     endpoint : str, optional
-        Override the OTLP collector endpoint.  When *None* the exporter reads
+        Override the OTLP collector endpoint. When *None* the exporter reads
         ``OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`` / ``OTEL_EXPORTER_OTLP_ENDPOINT``
         from the environment automatically.
     protocol : str
@@ -53,7 +53,7 @@ def _build_exporter(endpoint: Optional[str], protocol: str) -> Any:
         except ImportError as exc:
             raise ImportError(
                 "opentelemetry-exporter-otlp-proto-grpc is required for the gRPC "
-                "protocol.  Install it with: "
+                "protocol. Install it with: "
                 "pip install opentelemetry-exporter-otlp-proto-grpc"
             ) from exc
         return GrpcOTLPMetricExporter(**kwargs)
@@ -67,7 +67,7 @@ def _build_exporter(endpoint: Optional[str], protocol: str) -> Any:
     except ImportError as exc:
         raise ImportError(
             "opentelemetry-exporter-otlp-proto-http is required for the HTTP "
-            "protocol.  Install it with: "
+            "protocol. Install it with: "
             "pip install opentelemetry-exporter-otlp-proto-http"
         ) from exc
     return HttpOTLPMetricExporter(**kwargs)
@@ -90,15 +90,15 @@ class OnedataMetrics:
     Parameters
     ----------
     enabled : bool
-        Activate metric collection.  When *False* every ``record_*`` call is
-        a no-op.  Can also be enabled via the ``ONEDATA_METRICS_ENABLED=true``
+        Activate metric collection. When *False* every ``record_*`` call is
+        a no-op. Can also be enabled via the ``ONEDATA_METRICS_ENABLED=true``
         environment variable (kwargs take precedence).
     endpoint : str, optional
-        Override OTLP collector endpoint.  When omitted the exporter reads
+        Override OTLP collector endpoint. When omitted the exporter reads
         ``OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`` / ``OTEL_EXPORTER_OTLP_ENDPOINT``
         from the environment.
     protocol : str, optional
-        ``"grpc"`` or ``"http/protobuf"`` (default).  Falls back to
+        ``"grpc"`` or ``"http/protobuf"`` (default). Falls back to
         ``OTEL_EXPORTER_OTLP_PROTOCOL`` then ``"http/protobuf"``.
     export_interval_ms : int
         How often the periodic reader flushes metrics to the collector
@@ -106,7 +106,7 @@ class OnedataMetrics:
     session_id : str, optional
         Identifier attached to every metric as the ``session_id`` attribute.
         When *None* a random UUID is generated automatically and reused for
-        the lifetime of this ``OnedataMetrics`` instance.  Can also be set
+        the lifetime of this ``OnedataMetrics`` instance. Can also be set
         via the ``ONEDATA_OTLP_SESSION_ID`` environment variable (the
         constructor argument takes precedence).
     """
@@ -132,7 +132,7 @@ class OnedataMetrics:
 
         if not _OTEL_SDK_AVAILABLE:
             logger.warning(
-                "opentelemetry-sdk is not installed; metrics are disabled.  "
+                "opentelemetry-sdk is not installed; metrics are disabled. "
                 "Install with: pip install 'onedatarestfsspec[monitoring]'"
             )
             return

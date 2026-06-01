@@ -136,7 +136,7 @@ builder = venv.EnvBuilder(with_pip=True)
 builder.create(venv_dir)
 python_exec = os.path.join(venv_dir, "bin", "python")
 subprocess.run([python_exec, "-m", "pip", "install", "--upgrade", "pip", "setuptools"], check=True)
-subprocess.run([python_exec, "-m", "pip", "install", "-r", "./requirements-dev.txt"], check=True)
+subprocess.run([python_exec, "-m", "pip", "install", "-e", ".[dev,monitoring]"], check=True)
 
 if {shed_privileges}:
     os.environ['HOME'] = '/tmp'

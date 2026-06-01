@@ -69,6 +69,8 @@ info = fs.info('/your-space/path/to/file.txt')
 print("File size:", info['size'])
 ```
 
+For a full example see [here](examples/basic_usage.py).
+
 ### Environment Variables
 
 Set environment variables for automatic configuration:
@@ -150,7 +152,7 @@ collector (Prometheus, Grafana Tempo, Jaeger, etc.) using the OTLP protocol.
 
 ### Installation
 
-Metrics support is an optional feature.  Install the HTTP exporter (recommended)
+Metrics support is an optional feature. Install the HTTP exporter (recommended)
 or the gRPC exporter, or both:
 
 ```bash
@@ -163,7 +165,7 @@ pip install opentelemetry-exporter-otlp-proto-grpc
 
 ### Enabling metrics
 
-Metrics are **disabled by default**.  Enable them either via a constructor
+Metrics are **disabled by default**. Enable them either via a constructor
 keyword argument or an environment variable:
 
 ```python
@@ -184,7 +186,7 @@ export ONEDATA_METRICS_ENABLED=true
 ### Configuring the OTLP exporter
 
 The exporter is configured through standard OpenTelemetry environment variables
-or the corresponding constructor keyword arguments.  Keyword arguments take
+or the corresponding constructor keyword arguments. Keyword arguments take
 precedence over environment variables.
 
 | Constructor kwarg | Environment variable | Default | Description |
@@ -244,9 +246,11 @@ export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://otel-collector.example.com:431
 ```
 
 ```python
-fs = fsspec.filesystem('onedata',
-                       onezone_host='https://datahub.egi.eu',
-                       token='your_access_token')
+fs = fsspec.filesystem(
+    'onedata',
+    onezone_host='https://datahub.egi.eu',
+    token='your_access_token',
+)
 ```
 
 ### Available metrics

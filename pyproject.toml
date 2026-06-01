@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=45", "wheel", "setuptools_scm[toml]>=6.2"]
+requires = ["setuptools>=45", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,12 +10,11 @@ authors = [
 ]
 description = "Onedata filesystem REST implementation for fsspec"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
 keywords = ["fsspec", "Onedata", "filesystem"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3.10",
@@ -41,6 +40,12 @@ dev = [
     "pytest>=6.0.0",
     "pytest-cov>=2.0.0",
     "pytest-mock>=3.0.0",
+    "black",
+    "flake8",
+    "mypy",
+    "six",
+    "pylint",
+    "pyyaml",
 ]
 
 [project.urls]

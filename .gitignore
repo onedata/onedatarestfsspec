@@ -1,7 +1,6 @@
 __pycache__
 .idea
 .coverage
-.idea
 .tox
 .coverage
 onedatafsspec.egg-info/
@@ -11,5 +10,4 @@ onedatafsspec-tests-results.xml
 onedatarestfsspec-tests-results.xml
 dist/
 build/
-onedatarestfs.egg-info/
 tests/README_integration.md

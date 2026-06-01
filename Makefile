@@ -31,7 +31,7 @@ venv:
 
 init: venv submodules
         $(call print_target)
-		pip install -r requirements-dev.txt
+		pip install -e ".[dev,monitoring]"
 
 ##
 ## Formatting
