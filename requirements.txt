@@ -1,2 +1,0 @@
-fsspec>=2026.1.0
-onedatafilerestclient>=25.0.0
