@@ -1,7 +1,6 @@
 """Core implementation of OnedataFileSystem for fsspec."""
 
 import logging
-import os
 import posixpath
 import time
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -220,8 +219,7 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]  # pylint: di
 
         # Metrics — honor both the kwarg and the env-var override
         self.metrics = OnedataMetrics(
-            enabled=metrics_enabled
-            or (os.environ.get("ONEDATA_METRICS_ENABLED", "").lower() == "true"),
+            enabled=metrics_enabled or config.get("metrics_enabled", False),
             endpoint=otlp_endpoint,
             protocol=otlp_protocol,
             export_interval_ms=otlp_export_interval_ms,

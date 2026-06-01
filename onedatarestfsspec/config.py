@@ -27,10 +27,13 @@ def get_onedata_config_from_env() -> (
 
     verify_ssl_str = os.environ.get("ONEDATA_VERIFY_SSL", "true")
     verify_ssl = (
-        verify_ssl_str.lower() == "true"
+        verify_ssl_str.lower() in ("true", "1")
         if verify_ssl_str and verify_ssl_str.strip()
         else True
     )
+
+    metrics_enabled_str = os.environ.get("ONEDATA_METRICS_ENABLED", "")
+    metrics_enabled = metrics_enabled_str.lower() in ("true", "1")
 
     return {
         "onezone_host": onezone_host if onezone_host and onezone_host.strip() else None,
@@ -38,6 +41,7 @@ def get_onedata_config_from_env() -> (
         "preferred_providers": providers,
         "verify_ssl": verify_ssl,
         "timeout": timeout,
+        "metrics_enabled": metrics_enabled,
     }
 
 
