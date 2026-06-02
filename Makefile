@@ -105,7 +105,7 @@ pypi_upload: pypi_check
 
 assert_uploaded:
 	$(call print_target)
-	@VERSION=$$(grep "__version__ =" setup.py | sed -E 's/__version__ = "([^\"]+)"/\1/'); \
+	@VERSION=$$(grep "version =" pyproject.toml | sed -E 's/version = "([^\"]+)"/\1/'); \
 	echo "Parsed version: $$VERSION"; \
 	SANITIZED_VERSION=$$($(call docker_run, python3 -c "from packaging.version import Version; print(Version('$$VERSION'))")); \
 	echo "Sanitized version: $$SANITIZED_VERSION"; \
