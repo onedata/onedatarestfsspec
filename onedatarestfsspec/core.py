@@ -2,7 +2,8 @@
 
 import logging
 import posixpath
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+import time
+from typing import Any, Dict, List, Optional, Tuple, Union
 from urllib.parse import urlparse
 
 from fsspec import AbstractFileSystem  # type: ignore[import-untyped]
@@ -15,6 +16,7 @@ from onedatafilerestclient.errors import OnedataError
 from onedatafilerestclient.types import FileId
 
 from .config import get_onedata_config_from_env, merge_config
+from .metrics import OnedataMetrics
 from .utils import split_onedata_path
 
 logger = logging.getLogger(__name__)
@@ -38,15 +40,10 @@ class OnedataFile(AbstractBufferedFile):  # type: ignore[misc]
         self.file_id = None
 
         if self.mode == "rb":
-            try:
-                self.size = fs._get_file_size(self.space_name, self.file_path)
-                self.file_id = fs._get_file_id(  # pylint: disable=protected-access
-                    self.space_name, self.file_path
-                )
-            except OnedataError:
-                if "r" in self.mode:
-                    raise
-                self.size = 0
+            self.size = fs._get_file_size(self.space_name, self.file_path)
+            self.file_id = fs._get_file_id(  # pylint: disable=protected-access
+                self.space_name, self.file_path
+            )
 
     def _split_onedata_path(self, path: str) -> Tuple[str, str]:
         """Split Onedata path into space name and file path."""
@@ -55,15 +52,33 @@ class OnedataFile(AbstractBufferedFile):  # type: ignore[misc]
 
     def _fetch_range(self, start: int, end: int) -> bytes:
         """Fetch a range of bytes from the file."""
+        if start >= end:
+            return b""
+
         if self.file_id is None:
             # pylint: disable=protected-access
             self.file_id = self.fs._get_file_id(self.space_name, self.file_path)
 
         size = end - start
+        t0 = time.monotonic()
         content = self.fs.client.get_file_content(
             self.space_name, file_id=self.file_id, offset=start, size=size
         )
-        return bytes(content) if content is not None else b""
+        result = bytes(content) if content is not None else b""
+        # pylint: disable=protected-access
+        if self.fs.metrics.enabled:
+            space_id = self.fs._get_space_id(self.space_name)
+            provider_id = self.fs._get_provider_id(self.space_name)
+        else:
+            space_id = provider_id = ""
+        self.fs.metrics.record_read(
+            space_id,
+            str(self.file_id),
+            provider_id,
+            byte_count=len(result),
+            latency_s=time.monotonic() - t0,
+        )
+        return result
 
     def _upload_chunk(self, final: bool = False) -> bool:
         """Upload buffered data to Onedata."""
@@ -77,8 +92,22 @@ class OnedataFile(AbstractBufferedFile):  # type: ignore[misc]
             )
 
         data = self.buffer.getvalue()
+        t0 = time.monotonic()
         self.fs.client.put_file_content(
             self.space_name, data=data, file_id=self.file_id, offset=self.offset
+        )
+        # pylint: disable=protected-access
+        if self.fs.metrics.enabled:
+            space_id = self.fs._get_space_id(self.space_name)
+            provider_id = self.fs._get_provider_id(self.space_name)
+        else:
+            space_id = provider_id = ""
+        self.fs.metrics.record_write(
+            space_id,
+            str(self.file_id),
+            provider_id,
+            byte_count=len(data),
+            latency_s=time.monotonic() - t0,
         )
 
         if self.fs.auto_mkdir and self.path.count("/") > 1:
@@ -100,7 +129,7 @@ class OnedataFile(AbstractBufferedFile):  # type: ignore[misc]
         """Discard the file."""
 
 
-class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]
+class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]  # pylint: disable=too-many-instance-attributes
     """fsspec filesystem implementation for Onedata."""
 
     protocol = "onedata"
@@ -115,6 +144,11 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]
         verify_ssl: bool = True,
         timeout: Optional[Union[float, Tuple[float, float]]] = 30,
         auto_mkdir: bool = True,
+        metrics_enabled: bool = False,
+        otlp_endpoint: Optional[str] = None,
+        otlp_protocol: Optional[str] = None,
+        otlp_export_interval_ms: int = 60_000,
+        otlp_session_id: Optional[str] = None,
         **kwargs: Any,
     ):
         """Initialize OnedataFileSystem.
@@ -133,22 +167,34 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]
             Connection timeout
         auto_mkdir : bool, default True
             Whether to automatically create parent directories
+        metrics_enabled : bool, default False
+            Enable OpenTelemetry metrics export. Can also be activated by
+            setting the ``ONEDATA_METRICS_ENABLED=true`` environment variable.
+            Requires ``opentelemetry-sdk`` and an OTLP exporter to be installed
+            (``pip install 'onedatarestfsspec[monitoring]'``).
+        otlp_endpoint : str, optional
+            Override the OTLP collector endpoint. When omitted the exporter
+            reads ``OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`` /
+            ``OTEL_EXPORTER_OTLP_ENDPOINT`` from the environment.
+        otlp_protocol : str, optional
+            Transport protocol: ``"grpc"`` or ``"http/protobuf"`` (default).
+            Falls back to the ``OTEL_EXPORTER_OTLP_PROTOCOL`` environment
+            variable, then ``"http/protobuf"``.
+        otlp_export_interval_ms : int, default 60000
+            How often the periodic metric reader flushes to the collector
+            (milliseconds).
+        otlp_session_id : str, optional
+            Session identifier attached to every metric as the ``session_id``
+            attribute. When omitted the value is read from the
+            ``ONEDATA_OTLP_SESSION_ID`` environment variable; if that is also
+            unset a random UUID is generated once and reused for the lifetime
+            of this filesystem instance.
         """
         super().__init__(**kwargs)
 
-        # Get configuration from environment
-        env_config = get_onedata_config_from_env()
-
-        # Merge with explicitly provided config
-        explicit_config = {
-            "onezone_host": onezone_host,
-            "token": token,
-            "preferred_providers": preferred_providers,
-            "verify_ssl": verify_ssl,
-            "timeout": timeout,
-        }
-
-        config = merge_config({}, env_config, explicit_config)
+        config = self._resolve_connection_config(
+            onezone_host, token, preferred_providers, verify_ssl, timeout
+        )
 
         self.onezone_host = config.get("onezone_host")
         self.token = config.get("token")
@@ -163,19 +209,49 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]
                 "parameters or environment variables"
             )
 
-        # Extract hostname/IP from onezone_host if it includes protocol
-        onezone_host_for_client = self.onezone_host
-        if self.onezone_host.startswith(("http://", "https://")):
-            parsed = urlparse(self.onezone_host)
-            onezone_host_for_client = parsed.hostname or parsed.netloc
-
         self.client = OnedataFileRESTClient(
-            onezone_host=onezone_host_for_client,
+            onezone_host=self._extract_hostname(self.onezone_host),
             token=self.token,
             preferred_providers=self.preferred_providers,
             verify_ssl=self.verify_ssl,
             timeout=self.timeout,
         )
+
+        # Metrics — honor both the kwarg and the env-var override
+        self.metrics = OnedataMetrics(
+            enabled=metrics_enabled or config.get("metrics_enabled", False),
+            endpoint=otlp_endpoint,
+            protocol=otlp_protocol,
+            export_interval_ms=otlp_export_interval_ms,
+            session_id=otlp_session_id,
+        )
+
+    @staticmethod
+    def _resolve_connection_config(
+        onezone_host: Optional[str],
+        token: Optional[str],
+        preferred_providers: Optional[List[str]],
+        verify_ssl: bool,
+        timeout: Any,
+    ) -> Dict[str, Any]:
+        """Merge env-var defaults with explicitly provided constructor kwargs."""
+        env_config = get_onedata_config_from_env()
+        explicit_config = {
+            "onezone_host": onezone_host,
+            "token": token,
+            "preferred_providers": preferred_providers,
+            "verify_ssl": verify_ssl,
+            "timeout": timeout,
+        }
+        return merge_config({}, env_config, explicit_config)
+
+    @staticmethod
+    def _extract_hostname(host: str) -> str:
+        """Return the bare hostname/IP from *host*, stripping any URL scheme."""
+        if host.startswith(("http://", "https://")):
+            parsed = urlparse(host)
+            return parsed.hostname or parsed.netloc
+        return host
 
     @classmethod
     def _strip_protocol(cls, path: str) -> str:
@@ -193,6 +269,51 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]
         """Get file ID for a given space and path."""
         file_id = self.client.get_file_id(space_name, file_path=file_path)
         return str(file_id)
+
+    def _get_space_id(self, space_name: str) -> str:
+        """Return the Onedata space ID for *space_name*, resolving it on first use.
+
+        The space ID is the file ID of the space root directory.
+        """
+        return self.client.get_space_id(space_name)
+
+    def _get_provider_id(self, space_name: str) -> str:
+        """Return the id of the Oneprovider selected for *space_name*.
+
+        Delegates to the provider selector so that the result reflects the
+        same priority ordering (preferred providers, version, graylisting)
+        used by the REST client when dispatching actual requests. The
+        underlying token-scope lookup is cached by the Onezone client for
+        a short period, so repeated calls within that window are cheap.
+        """
+        try:
+            # pylint: disable=protected-access
+            providers = self.client._provider_selector.list_available_space_providers(
+                space_name, oz_rest_client=self.client._oz_client
+            )
+            return providers[0].id if providers else ""
+        except Exception:  # pylint: disable=broad-except
+            return ""
+
+    def _resolve_metric_labels(
+        self, space_name: str, file_path: Optional[str]
+    ) -> Tuple[str, str, str]:
+        """Return ``(space_id, file_id, provider_id)`` for metric attributes.
+
+        Each value falls back to an empty string when the corresponding lookup
+        fails, so that a resolution error never breaks the actual I/O operation.
+        """
+        space_id = ""
+        file_id = ""
+        try:
+            space_id = self._get_space_id(space_name)
+        except Exception:  # pylint: disable=broad-except
+            pass
+        try:
+            file_id = self._get_file_id(space_name, file_path)
+        except Exception:  # pylint: disable=broad-except
+            pass
+        return space_id, file_id, self._get_provider_id(space_name)
 
     def _get_file_size(self, space_name: str, file_path: Optional[str] = None) -> int:
         """Get file size for a given space and path."""
@@ -353,95 +474,46 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]
         if not space_name or not file_path:
             raise FileNotFoundError(f"Invalid path: {path}")
 
+        metric_labels = (
+            self._resolve_metric_labels(space_name, file_path)
+            if self.metrics.enabled
+            else ("", "", "")
+        )
+
+        if start is not None and end is not None and start > end:
+            raise ValueError(
+                f"Invalid byte range: start ({start}) must not be greater than end ({end})"
+            )
+
+        if start is not None and end is not None and start == end:
+            return b""
+
         try:
+            t0 = time.monotonic()
             if start is not None or end is not None:
                 # Get file size for bounds checking
                 file_size = self._get_file_size(space_name, file_path)
                 start = start or 0
                 end = end or file_size
                 size = end - start
-
                 content = self.client.get_file_content(
                     space_name, file_path=file_path, offset=start, size=size
                 )
-                return bytes(content) if content is not None else b""
-            content = self.client.get_file_content(space_name, file_path=file_path)
-            return bytes(content) if content is not None else b""
+            else:
+                content = self.client.get_file_content(space_name, file_path=file_path)
+
+            result = bytes(content) if content is not None else b""
+            self.metrics.record_read(
+                *metric_labels,
+                byte_count=len(result),
+                latency_s=time.monotonic() - t0,
+            )
+            return result
 
         except OnedataError as e:
             if "enoent" in str(e).lower():
                 raise FileNotFoundError(f"File not found: {path}") from e
             raise
-
-    def put_file(  # pylint: disable=arguments-differ
-        self,
-        lpath: str,
-        rpath: str,
-        callback: Optional[Callable[[int], None]] = None,
-        *,
-        block_size: Optional[int] = None,  # pylint: disable=unused-argument
-        **kwargs: Any,  # pylint: disable=unused-argument
-    ) -> None:
-        """Upload a local file to Onedata.
-
-        Parameters
-        ----------
-        lpath : str
-            Local file path
-        rpath : str
-            Remote file path
-        callback : callable, optional
-            Progress callback function
-        """
-        rpath = self._strip_protocol(rpath)
-        space_name, file_path = self._split_onedata_path(rpath)
-
-        if not space_name or not file_path:
-            raise ValueError(f"Invalid remote path: {rpath}")
-
-        with open(lpath, "rb") as f:
-            data = f.read()
-
-        try:
-            # Create the file first
-            file_id = self._create_file(space_name, file_path)
-
-            # Upload the content
-            self.client.put_file_content(space_name, data=data, file_id=file_id)
-
-            if callback:
-                callback(len(data))
-
-        except OnedataError as e:
-            raise IOError(f"Failed to upload file: {e}") from e
-
-    def get_file(  # pylint: disable=arguments-differ
-        self,
-        rpath: str,
-        lpath: str,
-        callback: Optional[Callable[[int], None]] = None,
-        *,
-        block_size: Optional[int] = None,  # pylint: disable=unused-argument
-        **kwargs: Any,  # pylint: disable=unused-argument
-    ) -> None:
-        """Download a file from Onedata to local filesystem.
-
-        Parameters
-        ----------
-        rpath : str
-            Remote file path
-        lpath : str
-            Local file path
-        callback : callable, optional
-            Progress callback function
-        """
-        data = self.cat_file(rpath)
-
-        with open(lpath, "wb") as f:
-            f.write(data)
-
-        if callback:
-            callback(len(data))
 
     def cp_file(self, path1: str, path2: str, **kwargs: Any) -> None:
         """Copy a file within Onedata."""
@@ -469,6 +541,10 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]
 
         if not space_name or not file_path:
             raise ValueError(f"Invalid path: {path}")
+
+        info = self.info(path)
+        if info["type"] == "directory":
+            raise IsADirectoryError(f"Is a directory: {path}")
 
         try:
             self.client.remove(space_name, file_path=file_path)
@@ -509,7 +585,22 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]
         path : str
             Directory path to remove
         """
-        self.rm_file(path)
+        path = self._strip_protocol(path)
+        space_name, file_path = self._split_onedata_path(path)
+
+        if not space_name or not file_path:
+            raise ValueError(f"Invalid path: {path}")
+
+        info = self.info(path)
+        if info["type"] != "directory":
+            raise NotADirectoryError(f"Not a directory: {path}")
+
+        try:
+            self.client.remove(space_name, file_path=file_path)
+        except OnedataError as e:
+            if "enoent" in str(e).lower():
+                raise FileNotFoundError(f"Directory not found: {path}") from e
+            raise
 
     def exists(self, path: str, **kwargs: Any) -> bool:
         """Check if a path exists.
@@ -631,6 +722,11 @@ class OnedataFileSystem(AbstractFileSystem):  # type: ignore[misc]
     def fsid(self) -> str:
         """Get filesystem ID."""
         return "onedata"
+
+    @property
+    def otlp_session_id(self) -> str:
+        """Return the OTLP session ID used to label all metrics for this instance."""
+        return self.metrics.session_id
 
     def sign(self, path: str, expiration: int = 3600, **kwargs: Any) -> str:
         """Sign a path (not implemented)."""

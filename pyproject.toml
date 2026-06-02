@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=45", "wheel", "setuptools_scm[toml]>=6.2"]
+requires = ["setuptools>=45", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,12 +10,11 @@ authors = [
 ]
 description = "Onedata filesystem REST implementation for fsspec"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
 keywords = ["fsspec", "Onedata", "filesystem"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3.10",
@@ -32,15 +31,26 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+monitoring = [
+    "opentelemetry-sdk>=1.20.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.20.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.20.0",
+]
 dev = [
     "pytest>=6.0.0",
     "pytest-cov>=2.0.0",
     "pytest-mock>=3.0.0",
+    "black",
+    "flake8",
+    "mypy",
+    "six",
+    "pylint",
+    "pyyaml",
 ]
 
 [project.urls]
-Homepage = "https://github.com/onedata/onedatafsspec"
-Repository = "https://github.com/onedata/onedatafsspec"
+Homepage = "https://github.com/onedata/onedatarestfsspec"
+Repository = "https://github.com/onedata/onedatarestfsspec"
 
 [project.entry-points."fsspec.specs"]
 onedata = "onedatarestfsspec.core:OnedataFileSystem"
@@ -49,7 +59,7 @@ onedata = "onedatarestfsspec.core:OnedataFileSystem"
 include = ["onedatarestfsspec*"]
 
 [tool.setuptools.package-data]
-onedatafsspec = ["*.txt", "*.md"]
+onedatarestfsspec = ["*.txt", "*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

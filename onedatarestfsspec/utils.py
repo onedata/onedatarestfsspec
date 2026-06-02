@@ -72,31 +72,6 @@ def split_onedata_path(path: str) -> Tuple[str, Optional[str]]:
     return path_clean, None
 
 
-def join_onedata_path(space_name: str, file_path: Optional[str] = None) -> str:
-    """Join space name and file path into a full Onedata path.
-
-    Parameters
-    ----------
-    space_name : str
-        Name of the space
-    file_path : str, optional
-        Path within the space
-
-    Returns
-    -------
-    str
-        Full Onedata path
-    """
-    if not space_name:
-        if file_path:
-            return f"/{file_path}"
-        return "/"
-
-    if file_path:
-        return f"/{space_name}/{file_path}"
-    return f"/{space_name}"
-
-
 def validate_onedata_path(path: str) -> bool:
     """Validate a Onedata path.
 
